@@ -13,6 +13,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.types import Command
 
 from agent import run_debugging_session
+from input_validation import validate_runtime_input
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 
@@ -33,11 +34,9 @@ def _clone_if_git_url(repo_dir_or_url: str) -> str:
 
 
 SAMPLE_TRACEBACK = """Traceback (most recent call last):
-  File \"sample_bug/main.py\", line 6, in <module>
-    print(calculate_discounted_price(product))
-  File \"sample_bug/utils/calculator.py\", line 2, in calculate_discounted_price
-    return product_data[\"price\"] * 0.9
-KeyError: 'price'
+  File \"/random_js_project/app.js\", line 3, in <module>
+    console.log(formatGreting(\"TraceMind\"));
+TypeError: formatGreting is not a function
 """
 
 PROVIDER_OPTIONS = [
@@ -138,6 +137,33 @@ def _render_diff(file_path: str, old_snippet: str, new_snippet: str) -> None:
         )
     )
     st.code(diff_text or "No diff", language="diff")
+
+
+def _reset_run_state() -> None:
+    """Clear artifacts from any previous analysis before a new submission."""
+    st.session_state.thread_id = ""
+    st.session_state.pending_action = None
+    st.session_state.telemetry_history = []
+    st.session_state.pop("resolved_repo_dir", None)
+    st.session_state.pop("test_command", None)
+
+
+def _render_invalid_input_help(reason: str) -> None:
+    st.error(reason)
+    with st.expander("What a valid input looks like", expanded=True):
+        st.markdown(
+            "**Python**\n"
+            "```text\n"
+            "Traceback (most recent call last):\n"
+            '  File "app.py", line 12, in run\n'
+            "TypeError: invalid value\n"
+            "```\n"
+            "**JavaScript / Node.js**\n"
+            "```text\n"
+            "TypeError: formatGreeting is not a function\n"
+            "    at app.js:3:1\n"
+            "```"
+        )
 
 
 def _render_session_event(event: dict[str, Any]) -> dict[str, Any] | None:
@@ -471,11 +497,11 @@ with tab_workspace:
         st.subheader("Input Configuration")
         if execution_mode == "Local Demo Mode":
             stack_trace = st.text_area("Runtime error log", value=st.session_state.last_stack_trace, height=360)
-            repo_dir = str(PROJECT_ROOT)
-            test_command = ""
+            repo_dir = str(PROJECT_ROOT / "random_js_project")
+            test_command = "node app.js"
         else:
-            repo_dir = st.text_input("Local Repository Path or Git Clone URL", value=str(PROJECT_ROOT))
-            test_command = st.text_input("Test Command or Test File to Run", value="python sample_bug/main.py")
+            repo_dir = st.text_input("Local Repository Path or Git Clone URL", value=str(PROJECT_ROOT / "random_js_project"))
+            test_command = st.text_input("Test Command or Test File to Run", value="node app.js")
             stack_trace_input = st.text_area("Optional Stack Trace (leave blank to auto-run tests in sandbox)", value="", height=200)
             stack_trace = stack_trace_input
             
@@ -506,33 +532,29 @@ with tab_telemetry:
         st.info("No active telemetry records. Start an analysis to stream live agent swarm metrics.")
 
 if start_analysis:
-    st.session_state.thread_id = str(uuid.uuid4())
-    st.session_state.telemetry_history = []  # Reset telemetry log for new session
-    resolved_repo_dir = _clone_if_git_url(repo_dir)
-    st.session_state.resolved_repo_dir = resolved_repo_dir
-    st.session_state.test_command = test_command
-    
-    if execution_mode == "Repository Sandbox Mode" and not stack_trace.strip():
-        with st.spinner("Executing tests inside sandbox to capture initial traceback..."):
-            from tools import run_tests_in_sandbox
-            sandbox_output = run_tests_in_sandbox.invoke({
-                "repo_dir": resolved_repo_dir,
-                "test_command": test_command
-            })
-            stack_trace = sandbox_output
-            
-    st.session_state.last_stack_trace = stack_trace
-    session_provider = (
-        "offline-demo"
-        if execution_mode == "Local Demo Mode"
-        else selected_option["provider"]
-    )
-    st.session_state.pending_action = _run_session(
-        stack_trace,
-        session_provider,
-        selected_option["model"],
-        st.session_state.thread_id,
-    )
+    _reset_run_state()
+    is_valid, normalized_stack_trace, validation_reason = validate_runtime_input(stack_trace)
+    if not is_valid:
+        _render_invalid_input_help(validation_reason)
+    else:
+        # UUID creation is intentionally after validation so rejected input
+        # cannot initialize or resume an agent/checkpointer thread.
+        st.session_state.thread_id = str(uuid.uuid4())
+        resolved_repo_dir = _clone_if_git_url(repo_dir)
+        st.session_state.resolved_repo_dir = resolved_repo_dir
+        st.session_state.test_command = test_command
+        st.session_state.last_stack_trace = normalized_stack_trace
+        session_provider = (
+            "offline-demo"
+            if execution_mode == "Local Demo Mode"
+            else selected_option["provider"]
+        )
+        st.session_state.pending_action = _run_session(
+            normalized_stack_trace,
+            session_provider,
+            selected_option["model"],
+            st.session_state.thread_id,
+        )
 
 if st.session_state.pending_action:
     with tab_workspace:

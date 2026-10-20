@@ -94,7 +94,8 @@ def _build_llm(provider: str | None = None, model_name: str | None = None):
             api_key=os.environ.get("GOOGLE_API_KEY"),
             base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
             temperature=0,
-            use_responses_api=False,
+            use_responses_api=True,
+            use_previous_response_id=True,
             request_timeout=60,
             max_retries=0,
         )
@@ -161,9 +162,8 @@ def _run_offline_demo_session(
     command: Command | None = None,
     pending_action_override: dict[str, Any] | None = None,
 ) -> Iterator[dict[str, Any]]:
-    project_root = str(PROJECT_ROOT)
-    calculator_path = str(PROJECT_ROOT / "sample_bug" / "utils" / "calculator.py")
-    main_path = str(PROJECT_ROOT / "sample_bug" / "main.py")
+    project_root = str(PROJECT_ROOT / "random_js_project")
+    app_path = str(PROJECT_ROOT / "random_js_project" / "app.js")
     yield {
         "step": 0,
         "event": "session_started",
@@ -196,7 +196,7 @@ def _run_offline_demo_session(
     }
 
     definition_output = DEBUGGER_TOOLS[2].invoke(
-        {"symbol_name": "calculate_discounted_price", "root_dir": project_root}
+        {"symbol_name": "formatGreting", "root_dir": project_root}
     )
     messages.extend(
         [
@@ -205,7 +205,7 @@ def _run_offline_demo_session(
                 tool_calls=[
                     {
                         "name": "get_function_or_class_definition",
-                        "args": {"symbol_name": "calculate_discounted_price", "root_dir": project_root},
+                        "args": {"symbol_name": "formatGreting", "root_dir": project_root},
                         "id": "demo-call-2",
                     }
                 ],
@@ -224,7 +224,7 @@ def _run_offline_demo_session(
         "messages": [_summarize_message(message) for message in messages],
     }
 
-    search_output = DEBUGGER_TOOLS[3].invoke({"query": "price", "root_dir": project_root})
+    search_output = DEBUGGER_TOOLS[3].invoke({"query": "formatGreting", "root_dir": project_root})
     messages.extend(
         [
             AIMessage(
@@ -232,7 +232,7 @@ def _run_offline_demo_session(
                 tool_calls=[
                     {
                         "name": "search_code_in_project",
-                        "args": {"query": "price", "root_dir": project_root},
+                        "args": {"query": "formatGreting", "root_dir": project_root},
                         "id": "demo-call-3",
                     }
                 ],
@@ -247,20 +247,18 @@ def _run_offline_demo_session(
         "messages": [_summarize_message(message) for message in messages],
     }
 
-    view_output = DEBUGGER_TOOLS[1].invoke(
-        {"file_path": calculator_path, "start_line": 1, "end_line": 20}
-    )
+    view_output = DEBUGGER_TOOLS[1].invoke({"file_path": app_path, "start_line": 1, "end_line": 10})
     pending_action = pending_action_override or {
         "tool_name": "apply_code_patch",
         "tool_call_id": "demo-call-4",
         "args": {
-            "file_path": calculator_path,
-            "old_snippet": '    return product_data["price"] * 0.9',
-            "new_snippet": '    return product_data["price_usd"] * 0.9',
+            "file_path": app_path,
+            "old_snippet": 'const { formatGreting } = require("./utils");\n\nconsole.log(formatGreting("TraceMind"));',
+            "new_snippet": 'const { formatGreeting } = require("./utils");\n\nconsole.log(formatGreeting("TraceMind"));',
         },
-        "file_path": calculator_path,
-        "old_snippet": '    return product_data["price"] * 0.9',
-        "new_snippet": '    return product_data["price_usd"] * 0.9',
+        "file_path": app_path,
+        "old_snippet": 'const { formatGreting } = require("./utils");\n\nconsole.log(formatGreting("TraceMind"));',
+        "new_snippet": 'const { formatGreeting } = require("./utils");\n\nconsole.log(formatGreeting("TraceMind"));',
     }
     messages.extend(
         [
@@ -270,7 +268,7 @@ def _run_offline_demo_session(
                     {
                         "name": "view_file_contents",
                         "args": {
-                            "file_path": calculator_path,
+                            "file_path": app_path,
                             "start_line": 1,
                             "end_line": 20,
                         },
@@ -342,7 +340,23 @@ def _run_offline_demo_session(
             "messages": [_summarize_message(message) for message in messages],
         }
 
-        run_output = _run_python_script_impl(main_path)
+        import subprocess
+        try:
+            completed = subprocess.run(
+                ["node", app_path],
+                cwd=str(Path(app_path).parent),
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            run_output = (
+                f"STDOUT:\n{completed.stdout.strip() or '(empty)'}\n\n"
+                f"STDERR:\n{completed.stderr.strip() or '(empty)'}\n\n"
+                f"EXIT CODE: {completed.returncode}"
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            run_output = f"ERROR: JavaScript verification failed: {exc}"
         messages.extend(
             [
                 AIMessage(
@@ -358,10 +372,10 @@ def _run_offline_demo_session(
                 ToolMessage(content=run_output, tool_call_id="demo-call-5", name="run_python_script"),
                 AIMessage(
                     content=(
-                        "Root cause: sample_bug/utils/calculator.py read the wrong dictionary key. "
-                        "I patched it to use price_usd and verified the script exits cleanly.\n\n"
-                        "Patch applied: calculator.py now returns product_data[\"price_usd\"] * 0.9.\n"
-                        "Verification: sample_bug/main.py prints `Final Price: $44.99`."
+                        "Root cause: random_js_project/app.js called the misspelled "
+                        "formatGreting export instead of formatGreeting.\n\n"
+                        "Patch applied: app.js now calls formatGreeting(\"TraceMind\").\n"
+                        "Verification: node app.js exits cleanly and prints the greeting."
                     )
                 ),
             ]
