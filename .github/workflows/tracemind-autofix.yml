@@ -71,7 +71,7 @@ jobs:
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           TRACE_MIND_PROVIDER: ${{ secrets.GOOGLE_API_KEY != '' && 'google' || (secrets.OPENAI_API_KEY != '' && 'openai' || 'offline-demo') }}
-          TRACE_MIND_MODEL: ${{ secrets.GOOGLE_API_KEY != '' && 'gemini-2.5-flash' || (secrets.OPENAI_API_KEY != '' && 'gpt-4o-mini' || 'offline-demo') }}
+          TRACE_MIND_MODEL: ${{ secrets.GOOGLE_API_KEY != '' && 'gemini-flash-latest' || (secrets.OPENAI_API_KEY != '' && 'gpt-4o-mini' || 'offline-demo') }}
         run: |
           python tracemind_cli.py --traceback-file traceback.log --output-patch tracemind_fix.patch
 
