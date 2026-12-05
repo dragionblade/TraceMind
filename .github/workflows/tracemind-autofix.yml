@@ -25,7 +25,7 @@ jobs:
       - name: Set up Python 3.10
         uses: actions/setup-python@v5
         with:
-          python-level: '3.10'
+          python-version: '3.10'
           cache: 'pip'
 
       - name: Install dependencies
@@ -35,23 +35,25 @@ jobs:
 
       - name: Extract Error Stack Trace
         id: extract_trace
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
             # Simulated: Retrieve traceback from failing workflow log using GitHub API
             echo "Traceback retrieved from failing run workflow log..."
-            echo "KeyError: 'price' in utils/calculator.py line 2" > traceback.log
+            printf '%s\n' "KeyError: 'price' in utils/calculator.py line 2" > traceback.log
           else
             # Retrieve traceback from issue body description
-            echo "${{ github.event.issue.body }}" > traceback.log
+            printf '%s' "$ISSUE_BODY" > traceback.log
           fi
 
       - name: Run TraceMind Autofix CLI
         env:
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          TRACE_MIND_PROVIDER: google
-          TRACE_MIND_MODEL: gemini-3.8-flash
-          TRACE_MIND_ALLOW_OFFLINE_DEMO: "1"
+          TRACE_MIND_PROVIDER: ${{ secrets.GOOGLE_API_KEY != '' && 'google' || 'offline-demo' }}
+          TRACE_MIND_MODEL: ${{ secrets.GOOGLE_API_KEY != '' && 'gemini-2.5-flash' || 'offline-demo' }}
         run: |
           python tracemind_cli.py --traceback-file traceback.log --output-patch tracemind_fix.patch
 

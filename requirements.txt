@@ -4,12 +4,19 @@ langchain-openai
 langchain-groq
 langchain-ollama
 langgraph
+langsmith==0.14.17
 streamlit
-pydantic
+pydantic>=2
 python-dotenv
 GitPython
 docker
+requests
+pytest>=8
 datasets
 tree-sitter
-tree-sitter-languages; python_version < "3.13"
-tree-sitter-language-pack; python_version >= "3.13"
+tree-sitter-python
+tree-sitter-javascript
+tree-sitter-java
+tree-sitter-go
+tree-sitter-rust
+tree-sitter-language-pack

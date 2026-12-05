@@ -1,7 +1,8 @@
 FROM ubuntu:22.04
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     build-essential \
     python3 \
@@ -10,10 +11,12 @@ RUN apt-get update && apt-get install -y \
     ca-certificates \
     nodejs \
     npm \
+    openjdk-17-jdk-headless \
+    maven \
+    golang-go \
+    cargo \
     && rm -rf /var/lib/apt/lists/*
 
-# Install testing packages
 RUN pip install --no-cache-dir pytest
 
-# Set working directory
 WORKDIR /workspace
