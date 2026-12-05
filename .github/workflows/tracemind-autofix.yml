@@ -6,16 +6,27 @@ on:
     types: [completed]
   issues:
     types: [labeled]
+  workflow_dispatch:
+    inputs:
+      traceback:
+        description: "Stack trace or error log to fix (leave blank to use the built-in demo traceback)."
+        required: false
+        default: ""
+        type: string
 
 jobs:
   autofix:
     name: Autonomously Resolve Build Failure
-    # Run only if triggered by a failed workflow run OR an issue labeled "bug"
+    # Run on a failed workflow run, an issue labeled "bug", or a manual dispatch
     if: >
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure') ||
-      (github.event_name == 'issues' && github.event.label.name == 'bug')
+      (github.event_name == 'issues' && github.event.label.name == 'bug') ||
+      github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    
+    permissions:
+      contents: write
+      pull-requests: write
+
     steps:
       - name: Checkout Codebase
         uses: actions/checkout@v4
@@ -38,11 +49,18 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           ISSUE_BODY: ${{ github.event.issue.body }}
+          DISPATCH_TRACEBACK: ${{ github.event.inputs.traceback }}
         run: |
           if [ "$EVENT_NAME" = "workflow_run" ]; then
             # Simulated: Retrieve traceback from failing workflow log using GitHub API
             echo "Traceback retrieved from failing run workflow log..."
             printf '%s\n' "KeyError: 'price' in utils/calculator.py line 2" > traceback.log
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ -n "$DISPATCH_TRACEBACK" ]; then
+              printf '%s' "$DISPATCH_TRACEBACK" > traceback.log
+            else
+              printf '%s\n' "KeyError: 'price' in utils/calculator.py line 2" > traceback.log
+            fi
           else
             # Retrieve traceback from issue body description
             printf '%s' "$ISSUE_BODY" > traceback.log
