@@ -12,6 +12,7 @@ GitPython
 docker
 requests
 pytest>=8
+tomli>=2.0; python_version < "3.11"
 datasets
 tree-sitter
 tree-sitter-python

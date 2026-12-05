@@ -364,7 +364,7 @@ def _run_offline_demo_session(
                     tool_calls=[
                         {
                             "name": "run_python_script",
-                            "args": {"script_path": main_path},
+                            "args": {"script_path": app_path},
                             "id": "demo-call-5",
                         }
                     ],
