@@ -94,6 +94,8 @@ def _build_llm(provider: str | None = None, model_name: str | None = None):
             api_key=os.environ.get("GOOGLE_API_KEY"),
             base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
             temperature=0,
+            use_responses_api=True,
+            use_previous_response_id=True,
             request_timeout=60,
             max_retries=0,
         )

@@ -29,7 +29,7 @@ TraceMind uses OpenAI-compatible chat APIs for the hosted providers. API keys ar
 | Provider | Environment variable | Example model |
 | --- | --- | --- |
 | OpenAI | `OPENAI_API_KEY` | `gpt-4o-mini` |
-| Google Gemini | `GOOGLE_API_KEY` | `gemini-flash-latest` |
+| Google Gemini | `GOOGLE_API_KEY` | `gemini-2.5-flash` |
 | Groq | `GROQ_API_KEY` | `llama-3.3-70b-versatile` |
 | GitHub Models | `GITHUB_TOKEN` | Provider-supported model |
 | Ollama | No hosted key required; optional `OLLAMA_API_KEY` | `qwen2.5-coder:7b` |
