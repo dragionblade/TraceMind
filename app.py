@@ -47,9 +47,9 @@ PROVIDER_OPTIONS = [
         "key_name": "OPENAI_API_KEY",
     },
     {
-        "label": "Google Gemini - gemini-2.5-flash",
+        "label": "Google Gemini - gemini-flash-latest",
         "provider": "google",
-        "model": "gemini-2.5-flash",
+        "model": "gemini-flash-latest",
         "key_name": "GOOGLE_API_KEY",
     },
     {
